@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#081522">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="TerraRacer">
+<meta name="description" content="TerraRacer 3D — Explore India. Own the Roads.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon.svg">
+<title>TerraRacer 3D — Explore India</title>
+<style>
+:root{--gold:#ffbf4d;--panel:#0b1b2beF;--muted:#b7c9d4}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#081522;color:#fff;font-family:system-ui,Arial}
+#game{position:fixed;inset:0}canvas{display:block}
+#menu{position:fixed;inset:0;z-index:5;background:linear-gradient(140deg,#071522f2,#0e3444e8);display:flex;align-items:center;justify-content:center;padding:18px;overflow:auto}
+.panel{width:min(760px,100%);background:#0b1b2bf2;border:1px solid #31536a;border-radius:22px;padding:22px;box-shadow:0 18px 60px #0008}
+.logo{font-weight:1000;font-size:clamp(27px,6vw,44px);letter-spacing:1px}.logo span{color:var(--gold)}
+.sub{color:var(--muted);font-size:13px;line-height:1.5;margin:4px 0 18px}
+h2{font-size:17px;margin:15px 0 9px}
+.destinations{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:9px}
+.dest{border:1px solid #35556a;background:#132b3d;color:white;border-radius:14px;padding:12px;text-align:left;cursor:pointer}
+.dest b{display:block;font-size:14px}.dest small{color:#b7c9d4;font-size:11px}
+.dest.active{border:2px solid var(--gold);background:#244257}
+#start{margin-top:16px;background:var(--gold);color:#1b2630;border:0;border-radius:13px;padding:13px 18px;font-weight:900;font-size:15px;width:100%}
+#hud{position:fixed;z-index:2;top:12px;left:12px;right:12px;display:none;justify-content:space-between;align-items:flex-start;pointer-events:none;gap:10px}
+.hudbox{background:#071522d9;border:1px solid #ffffff24;border-radius:12px;padding:9px 12px;font-size:12px;backdrop-filter:blur(8px)}
+#placeName{font-weight:900;color:var(--gold);font-size:14px}
+#exit{pointer-events:auto;border:0;background:var(--gold);color:#18232b;border-radius:10px;padding:9px 12px;font-weight:900}
+#controls{position:fixed;z-index:3;bottom:16px;left:12px;right:12px;display:none;justify-content:space-between;align-items:end;pointer-events:none}
+.pad{display:flex;gap:9px;pointer-events:auto}
+.ctrl{border:1px solid #ffffff44;background:#071522cc;color:white;border-radius:16px;min-width:58px;height:58px;font-size:20px;font-weight:900;touch-action:none;backdrop-filter:blur(8px)}
+.ctrl.wide{font-size:12px;min-width:78px;background:#e9a93d;color:#1a242c;border:0}
+#hint{position:fixed;z-index:2;bottom:90px;left:50%;transform:translateX(-50%);background:#071522bb;padding:7px 11px;border-radius:99px;color:#e6eef2;font-size:11px;white-space:nowrap;display:none}
+#toast{position:fixed;z-index:4;top:76px;left:50%;transform:translateX(-50%);background:#0b1b2bf2;border:1px solid #ffffff33;border-radius:12px;padding:9px 13px;font-size:12px;display:none;max-width:90%;text-align:center}
+@media(min-width:800px){.ctrl{min-width:68px;height:64px}}
+</style>
+</head>
+<body>
+<div id="game"></div>
+<div id="menu">
+ <div class="panel">
+  <div class="logo">TERRA<span>RACER</span> 3D</div>
+  <div class="sub">EXPLORE INDIA • DRIVE YOUR DISCOVERY<br>भारत के पर्यटन स्थलों के बीच 3D ड्राइविंग का शुरुआती गेम prototype।</div>
+  <h2>अपना पर्यटन क्षेत्र चुनें</h2>
+  <div class="destinations" id="destinations"></div>
+  <button id="start">गेम शुरू करें ▶</button>
+  <div class="sub" style="margin:12px 0 0">मोबाइल: ◀ ▶ से मोड़ें, Accelerate से आगे बढ़ें, Brake से धीमे हों। कंप्यूटर: Arrow keys / WASD।</div>
+ </div>
+</div>
+<div id="hud">
+ <div class="hudbox"><div id="placeName">Jaipur</div><div>Speed: <b id="speed">0</b> km/h</div><div>Distance: <b id="distance">0</b> m</div></div>
+ <button id="exit">बाहर जाएँ ✕</button>
+</div>
+<div id="toast"></div>
+<div id="hint">रास्ते पर चलते रहें और पर्यटन स्थल को देखें!</div>
+<div id="controls">
+ <div class="pad"><button class="ctrl" id="left">◀</button><button class="ctrl" id="right">▶</button></div>
+ <div class="pad"><button class="ctrl wide" id="brake">BRAKE</button><button class="ctrl wide" id="gas">GO ▲</button></div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script>
+const destinations=[
+ {id:"jaipur",name:"Jaipur",title:"Hawa Mahal & Pink City",sky:0x91c9e6,ground:0x8ca36b,road:0x3b4147,landmark:"hawa",desc:"गुलाबी शहर की गलियाँ और हवा महल।"},
+ {id:"agra",name:"Agra",title:"Taj Mahal",sky:0x9acde8,ground:0x8ca477,road:0x41464b,landmark:"taj",desc:"ताजमहल के आसपास का 3D scenic दृश्य।"},
+ {id:"delhi",name:"New Delhi",title:"India Gate",sky:0x9bcbe0,ground:0x879c68,road:0x3c4249,landmark:"gate",desc:"इंडिया गेट और राजधानी का boulevard।"},
+ {id:"udaipur",name:"Udaipur",title:"City Palace & Lake",sky:0x8fc8dc,ground:0x789d70,road:0x41464b,landmark:"palace",desc:"झीलों और महलों वाला उदयपुर।"},
+ {id:"hyderabad",name:"Hyderabad",title:"Charminar",sky:0x9ccbe2,ground:0x879d6c,road:0x3c4249,landmark:"charminar",desc:"चारमीनार के आसपास का पुराना शहर।"},
+ {id:"amritsar",name:"Amritsar",title:"Golden Temple",sky:0x9bcce4,ground:0x849d70,road:0x3c4249,landmark:"temple",desc:"स्वर्ण मंदिर से प्रेरित शांत 3D दृश्य।"}
+];
+let chosen=destinations[0],scene,camera,renderer,car,world,landmark,raf,last=0;
+let speed=0,steer=0,travel=0,keys={};
+const menu=document.getElementById('menu'),hud=document.getElementById('hud'),controls=document.getElementById('controls');
+const $=id=>document.getElementById(id);
+destinations.forEach((d,i)=>{const b=document.createElement('button');b.className='dest'+(!i?' active':'');b.innerHTML=`<b>${d.name}</b><small>${d.title}</small>`;b.onclick=()=>{chosen=d;document.querySelectorAll('.dest').forEach(x=>x.classList.remove('active'));b.classList.add('active')};$('destinations').appendChild(b)});
+function material(color,rough=.85){return new THREE.MeshStandardMaterial({color,roughness:rough})}
+function box(parent,w,h,d,x,y,z,color){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material(color));m.position.set(x,y,z);parent.add(m);return m}
+function dome(parent,r,x,y,z,color){const m=new THREE.Mesh(new THREE.SphereGeometry(r,18,12,0,Math.PI*2,0,Math.PI/2),material(color));m.position.set(x,y,z);parent.add(m)}
+function makeCar(){
+ const g=new THREE.Group();box(g,1.45,.48,2.55,0,.58,0,0xe4483e);box(g,1.02,.58,1.18,0,1.08,-.16,0x16394b);
+ box(g,1.4,.15,.18,0,.42,1.28,0x222a30);
+ for(const x of [-.76,.76])for(const z of [-.82,.82]){const w=new THREE.Mesh(new THREE.CylinderGeometry(.24,.24,.16,18),material(0x111519));w.rotation.z=Math.PI/2;w.position.set(x,.31,z);g.add(w)}
+ return g;
+}
+function buildLandmark(type){
+ const g=new THREE.Group(),sand=0xe6c99a,white=0xf3eee2,pink=0xd68c77,red=0x9d4937;
+ if(type==='taj'){
+  box(g,6,.5,4,0,.25,0,white);box(g,4.4,2.5,3,0,1.7,0,white);
+  for(const x of [-1.8,1.8])for(const z of [-1.05,1.05]){box(g,.38,3.5,.38,x,1.9,z,white);dome(g,.38,x,3.7,z,white)}
+  dome(g,1.15,0,3.05,0,white);box(g,.13,.9,.13,0,4.05,0,0xc49a48);
+ }else if(type==='hawa'){
+  box(g,5.3,4,1.25,0,2,0,pink);
+  for(let r=0;r<4;r++)for(let c=0;c<7;c++){let x=-2.05+c*.68,y=.8+r*.82;box(g,.25,.38,.05,x,y,.66,0x583a32);dome(g,.14,x,y+.2,.66,0xf0c6aa)}
+  box(g,5.5,.24,1.4,0,4.1,0,0xe7b59b);
+ }else if(type==='gate'){
+  box(g,5,4,.9,0,2,0,sand);box(g,1.45,2.55,1,0,1.27,.08,0x273b49);box(g,2,.4,1,0,4.1,0,sand);
+ }else if(type==='palace'){
+  box(g,5.4,3.6,4.1,0,1.8,0,sand);box(g,5.8,.25,4.4,0,3.7,0,0xb58b60);
+  for(const x of [-1.8,0,1.8]){dome(g,.65,x,3.85,0,0xe5d1ac);box(g,.15,.8,.15,x,4.9,0,0xb18a5b)}
+ }else if(type==='charminar'){
+  box(g,3.2,2.3,3.2,0,1.15,0,sand);
+  for(const x of [-1.3,1.3])for(const z of [-1.3,1.3]){box(g,.48,3.6,.48,x,2.25,z,sand);dome(g,.36,x,4.1,z,0xb58c5c)}
+  box(g,3.5,.22,3.5,0,2.4,0,0xb58c5c);
+ }else{
+  box(g,4.5,.5,4.5,0,.25,0,0xe5c68e);box(g,3.1,2,3.1,0,1.5,0,0xd4ad73);
+  for(let x of [-1,1])for(let z of [-1,1]){box(g,.3,3,.3,x,2,z,0xd4ad73);dome(g,.42,x,3.5,z,0xf0d49b)}
+  dome(g,1,0,2.7,0,0xd8bb80);
+ }
+ return g;
+}
+function tree(parent,x,z,scale=1){
+ const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.13*scale,.18*scale,1.2*scale,7),material(0x70513a));trunk.position.set(x,.6*scale,z);parent.add(trunk);
+ const crown=new THREE.Mesh(new THREE.SphereGeometry(.8*scale,9,8),material(0x36764a));crown.position.set(x,1.55*scale,z);parent.add(crown);
+}
+function buildWorld(){
+ scene=new THREE.Scene();scene.background=new THREE.Color(chosen.sky);scene.fog=new THREE.Fog(chosen.sky,45,155);
+ camera=new THREE.PerspectiveCamera(65,innerWidth/innerHeight,.1,250);camera.position.set(0,6.3,10);
+ scene.add(new THREE.HemisphereLight(0xffffff,0x64794d,2.0));
+ const sun=new THREE.DirectionalLight(0xffffff,2.2);sun.position.set(-10,18,10);scene.add(sun);
+ const grass=new THREE.Mesh(new THREE.PlaneGeometry(220,260),material(chosen.ground));grass.rotation.x=-Math.PI/2;grass.position.set(0,-.12,-55);scene.add(grass);
+ world=new THREE.Group();scene.add(world);
+ const asphalt=new THREE.Mesh(new THREE.PlaneGeometry(10,220),material(chosen.road));asphalt.rotation.x=-Math.PI/2;asphalt.position.set(0,0,-70);world.add(asphalt);
+ for(let x of [-5.1,5.1])box(world,.16,.06,220,x,.03,-70,0xf1d9a2);
+ for(let z=-175;z<15;z+=9)box(world,.16,.045,4,0,.04,z,0xf5f0d8);
+ // sidewalks and city blocks
+ for(let x of [-6.1,6.1]){const walk=new THREE.Mesh(new THREE.PlaneGeometry(1.7,220),material(0xb7aa91));walk.rotation.x=-Math.PI/2;walk.position.set(x,.01,-70);world.add(walk)}
+ for(let i=0;i<38;i++){
+  const side=i%2?1:-1,z=-i*5-8,h=2.6+(i%5)*.75,w=2.2+(i%3)*.6;
+  const b=box(world,w,h,3,side*(8+(i%2)*1.3),h/2,z,[0xd9b88c,0xe7d6ba,0xc88770,0xb7c8bf,0xd2a36f][i%5]);
+  if(chosen.id==='jaipur'){box(world,w+.1,.16,3.1,b.position.x,h+.05,z,0xb65d4a)}
+  for(let wx=-1;wx<=1;wx+=2)box(world,.28,.48,.05,b.position.x+wx*w*.25,1.1,z+1.53,0x3d6070);
+  if(i%3===0)tree(world,side*13,z-2,.8+(i%2)*.2);
+ }
+ // lamps
+ for(let z=-150;z<10;z-=18){for(let side of [-1,1]){box(world,.12,3,.12,side*5.9,1.5,z,0x41494d);box(world,.65,.12,.12,side*5.65,2.95,z,0xe8d39a)}}
+ landmark=buildLandmark(chosen.landmark);landmark.position.set(0,0,-36);scene.add(landmark);
+ // landscaped forecourt around landmark
+ const plaza=new THREE.Mesh(new THREE.PlaneGeometry(28,20),material(0xc5b99d));plaza.rotation.x=-Math.PI/2;plaza.position.set(0,.015,-37);scene.add(plaza);
+ for(let x of [-10,-7,7,10])tree(scene,x,-32,.95);
+ car=makeCar();car.position.set(0,0,3);scene.add(car);
+}
+function startGame(){
+ menu.style.display='none';hud.style.display='flex';controls.style.display='flex';$('hint').style.display='block';
+ $('placeName').textContent=chosen.name+' • '+chosen.title;
+ if(renderer){renderer.dispose();$('game').innerHTML=''}
+ buildWorld();
+ renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.8));renderer.setSize(innerWidth,innerHeight);$('game').appendChild(renderer.domElement);
+ speed=0;steer=0;travel=0;last=0;if(raf)cancelAnimationFrame(raf);loop(0);
+ toast(chosen.desc);
+}
+function loop(t){
+ raf=requestAnimationFrame(loop);let dt=Math.min((t-last)/1000||.016,.05);last=t;
+ const forward=keys.ArrowUp||keys.w,back=keys.ArrowDown||keys.s,left=keys.ArrowLeft||keys.a,right=keys.ArrowRight||keys.d;
+ if(forward)speed=Math.min(95,speed+36*dt);else speed=Math.max(0,speed-9*dt);
+ if(back)speed=Math.max(0,speed-65*dt);
+ let direction=(left||steer<0?-1:0)+(right||steer>0?1:0);
+ car.position.x=Math.max(-3.8,Math.min(3.8,car.position.x+direction*(1.7+speed*.025)*dt));
+ car.rotation.z=-direction*.08;
+ const move=speed*.19*dt;travel+=move;world.position.z=(travel%9);
+ landmark.position.z=-36+Math.min(24,travel*.45);
+ camera.position.x+=(car.position.x*.42-camera.position.x)*.08;
+ camera.position.z=10;camera.position.y=6.2;camera.lookAt(car.position.x*.25,1.1,-6);
+ $('speed').textContent=Math.round(speed);$('distance').textContent=Math.round(travel);
+ renderer.render(scene,camera);
+}
+function toast(msg){$('toast').textContent=msg;$('toast').style.display='block';setTimeout(()=>$('toast').style.display='none',2600)}
+function exitGame(){if(raf)cancelAnimationFrame(raf);raf=null;hud.style.display='none';controls.style.display='none';$('hint').style.display='none';menu.style.display='flex';if(renderer){renderer.dispose();renderer=null;$('game').innerHTML=''}}
+$('start').onclick=startGame;$('exit').onclick=exitGame;
+function hold(id,key){const el=$(id);el.addEventListener('pointerdown',e=>{e.preventDefault();if(key==='gas')keys.ArrowUp=true;else if(key==='brake')keys.ArrowDown=true;else steer=key==='left'?-1:1});const release=()=>{if(key==='gas')keys.ArrowUp=false;else if(key==='brake')keys.ArrowDown=false;else if(steer===(key==='left'?-1:1))steer=0};['pointerup','pointercancel','pointerleave'].forEach(ev=>el.addEventListener(ev,release))}
+hold('left','left');hold('right','right');hold('gas','gas');hold('brake','brake');
+addEventListener('keydown',e=>{keys[e.key]=true});addEventListener('keyup',e=>{keys[e.key]=false});
+addEventListener('resize',()=>{if(renderer&&camera){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)}});
+</script>
+<script>if("serviceWorker" in navigator && location.protocol.startsWith("http")){window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));}</script>
+</body></html>

@@ -1,0 +1,20 @@
+TERRARACER — ANDROID PHONE-ONLY APK BUILD
+
+Yeh package GitHub Actions ke free cloud runner par DEBUG APK banane ke liye workflow ke saath hai. Computer ki zaroorat nahi.
+
+PHONE SE STEPS:
+1. ZIP extract karein (Android par Files app ya kisi ZIP extractor se).
+2. GitHub par account banayein/sign in karein: https://github.com
+3. New repository banayein: terraracer-app. Public ya private dono chalenge.
+4. Extracted folder ke ANDAR ki sab files/folders repository ke root mein upload karein. Dhyan rahe .github/workflows/android-apk.yml bhi upload ho.
+5. Repository mein Actions tab kholein. Agar prompt aaye to workflows enable karein.
+6. “Build TerraRacer Android APK” workflow select karein > Run workflow.
+7. Build complete hone par run kholein, neeche Artifacts mein TerraRacer-debug-apk download karein.
+8. ZIP artifact extract karke app-debug.apk par tap karein. Android ke prompt par browser/file manager ke liye “Install unknown apps” permission allow karein, phir install karein.
+
+IMPORTANT:
+- GitHub account aur internet chahiye. GitHub Actions usage public repositories mein aam taur par free hota hai; private repo limits/usage account par depend karte hain.
+- Yeh debug APK hai, Play Store release/signing package nahi.
+- iPhone ke liye alag iOS build chahiye; native iOS build/signing ke liye Apple Xcode environment chahiye. Yeh Android workflow iPhone IPA nahi banata.
+- 3D game CDN se Three.js load karta hai, isliye game ke liye internet chahiye.
+- Agar build fail ho, Actions log ka screenshot ya error text bhejein.
